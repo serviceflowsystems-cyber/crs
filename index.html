@@ -1,0 +1,2081 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>System-Based CRS Command Center</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --canvas: oklch(16% 0.015 78);
+      --surface: oklch(21% 0.014 78);
+      --surface-2: oklch(25% 0.018 78);
+      --surface-3: oklch(31% 0.019 78);
+      --line: oklch(38% 0.02 78);
+      --line-strong: oklch(47% 0.03 78);
+      --text: oklch(91% 0.015 78);
+      --muted: oklch(68% 0.018 78);
+      --dim: oklch(52% 0.018 78);
+      --accent: oklch(77% 0.15 73);
+      --accent-soft: oklch(32% 0.06 73);
+      --green: oklch(74% 0.13 151);
+      --green-soft: oklch(30% 0.05 151);
+      --blue: oklch(73% 0.1 236);
+      --blue-soft: oklch(31% 0.045 236);
+      --red: oklch(69% 0.16 30);
+      --red-soft: oklch(30% 0.06 30);
+      --yellow: oklch(82% 0.13 92);
+      --shadow: 0 22px 70px oklch(9% 0.015 78 / .36);
+      --radius: 8px;
+      --mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html { min-height: 100%; background: var(--canvas); }
+    body {
+      min-height: 100vh;
+      margin: 0;
+      color: var(--text);
+      font-family: var(--sans);
+      background:
+        radial-gradient(circle at 22% 8%, oklch(34% 0.05 73 / .24), transparent 28rem),
+        linear-gradient(180deg, oklch(18% 0.016 78), var(--canvas) 52%);
+    }
+    button, input, select, textarea { font: inherit; }
+    button { color: inherit; }
+    a { color: var(--accent); }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 18px;
+      align-items: center;
+      padding: 14px 22px;
+      border-bottom: 1px solid var(--line);
+      background: oklch(17% 0.015 78 / .94);
+      backdrop-filter: blur(14px);
+    }
+    .brand { display: flex; gap: 12px; align-items: center; min-width: 0; }
+    .mark {
+      display: grid;
+      place-items: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 7px;
+      background: var(--accent-soft);
+      border: 1px solid oklch(61% 0.09 73);
+      color: var(--accent);
+      font-family: var(--mono);
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: .06em;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 16px;
+      line-height: 1.15;
+      letter-spacing: .01em;
+    }
+    .brand p {
+      margin: 3px 0 0;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .top-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+
+    .shell {
+      display: grid;
+      grid-template-columns: 240px minmax(0, 1fr);
+      min-height: calc(100vh - 63px);
+    }
+    .sidebar {
+      padding: 18px 14px;
+      border-right: 1px solid var(--line);
+      background: oklch(18% 0.014 78 / .7);
+    }
+    .nav-group { display: grid; gap: 6px; }
+    .nav-button {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 11px;
+      border: 1px solid transparent;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      text-align: left;
+    }
+    .nav-button:hover { background: var(--surface); color: var(--text); }
+    .nav-button.active {
+      border-color: oklch(56% 0.07 73);
+      background: var(--accent-soft);
+      color: var(--text);
+    }
+    .nav-count {
+      min-width: 24px;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: oklch(34% 0.022 78);
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 11px;
+      text-align: center;
+    }
+    .side-note {
+      margin-top: 18px;
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+    .content {
+      min-width: 0;
+      padding: 22px;
+    }
+    .tab-view { display: none; }
+    .tab-view.active { display: block; }
+
+    .page-head {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 18px;
+      align-items: start;
+      margin-bottom: 18px;
+    }
+    .eyebrow {
+      color: var(--accent);
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    h2 {
+      margin: 4px 0 0;
+      font-size: 26px;
+      line-height: 1.12;
+      letter-spacing: -.01em;
+    }
+    .page-head p, .panel p {
+      margin: 7px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.5;
+      max-width: 72ch;
+    }
+
+    .grid { display: grid; gap: 14px; }
+    .grid > *, .panel, .content { min-width: 0; }
+    .grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .grid.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .grid.main { grid-template-columns: minmax(0, 1.55fr) minmax(330px, .85fr); align-items: start; }
+    .panel {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: oklch(21% 0.014 78 / .86);
+      box-shadow: var(--shadow);
+      overflow: clip;
+    }
+    .panel-pad { padding: 15px; }
+    .panel-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 13px 15px;
+      border-bottom: 1px solid var(--line);
+      background: oklch(24% 0.017 78);
+    }
+    .panel-title {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 750;
+      letter-spacing: .03em;
+      text-transform: uppercase;
+    }
+    .hint { color: var(--muted); font-size: 12px; }
+    .metric-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .metric {
+      padding: 13px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: var(--surface-2);
+    }
+    .metric .value {
+      font-family: var(--mono);
+      font-size: 24px;
+      line-height: 1;
+      font-weight: 800;
+    }
+    .metric .label {
+      margin-top: 7px;
+      color: var(--muted);
+      font-size: 11px;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+    }
+    .metric .sub {
+      margin-top: 6px;
+      color: var(--dim);
+      font-size: 12px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      min-height: 34px;
+      padding: 8px 12px;
+      border: 1px solid var(--line-strong);
+      border-radius: 7px;
+      background: var(--surface-2);
+      color: var(--text);
+      cursor: pointer;
+      text-decoration: none;
+      font-size: 13px;
+      white-space: nowrap;
+    }
+    .btn:hover { background: var(--surface-3); }
+    .btn.primary {
+      border-color: oklch(64% 0.1 73);
+      background: var(--accent-soft);
+      color: var(--text);
+    }
+    .btn.success {
+      border-color: oklch(62% 0.09 151);
+      background: var(--green-soft);
+    }
+    .btn.danger {
+      border-color: oklch(58% 0.11 30);
+      background: var(--red-soft);
+    }
+    .btn.ghost {
+      background: transparent;
+      color: var(--muted);
+    }
+    .btn.small {
+      min-height: 28px;
+      padding: 5px 9px;
+      font-size: 12px;
+    }
+    .btn:disabled {
+      opacity: .45;
+      cursor: not-allowed;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .form-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .field { display: grid; gap: 5px; }
+    .field.span-2 { grid-column: span 2; }
+    .field.span-3 { grid-column: span 3; }
+    .field.span-4 { grid-column: span 4; }
+    label {
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+    input, select, textarea {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: oklch(18% 0.014 78);
+      color: var(--text);
+      outline: none;
+      padding: 9px 10px;
+    }
+    textarea { min-height: 88px; resize: vertical; line-height: 1.45; }
+    input:focus, select:focus, textarea:focus {
+      border-color: oklch(66% 0.1 73);
+      box-shadow: 0 0 0 3px oklch(66% 0.1 73 / .16);
+    }
+
+    .fit-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .fit-tile {
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: var(--surface-2);
+      color: var(--muted);
+      cursor: pointer;
+      padding: 10px 9px;
+      text-align: left;
+    }
+    .fit-tile:hover { border-color: var(--line-strong); color: var(--text); }
+    .fit-tile.on {
+      border-color: oklch(64% 0.1 73);
+      background: var(--accent-soft);
+      color: var(--text);
+    }
+    .fit-tile strong { display: block; font-size: 12px; }
+    .fit-tile span { display: block; margin-top: 4px; color: var(--dim); font-size: 11px; }
+
+    .table-wrap {
+      overflow: auto;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--surface);
+    }
+    table {
+      width: 100%;
+      min-width: 980px;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      padding: 10px 11px;
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      background: oklch(24% 0.017 78);
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+    tr:hover td { background: oklch(24% 0.018 78 / .62); }
+    td.num { text-align: right; font-family: var(--mono); }
+    .nowrap { white-space: nowrap; }
+    .muted { color: var(--muted); }
+    .dim { color: var(--dim); }
+    .money { font-family: var(--mono); }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      min-height: 23px;
+      padding: 3px 7px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: var(--surface-2);
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 11px;
+      white-space: nowrap;
+    }
+    .pill.a { color: var(--accent); border-color: oklch(61% 0.1 73); background: var(--accent-soft); }
+    .pill.b { color: var(--blue); border-color: oklch(59% 0.08 236); background: var(--blue-soft); }
+    .pill.c { color: var(--muted); }
+    .pill.skip, .pill.lost { color: var(--red); border-color: oklch(58% 0.11 30); background: var(--red-soft); }
+    .pill.won, .pill.paid { color: var(--green); border-color: oklch(62% 0.09 151); background: var(--green-soft); }
+    .pill.warning { color: var(--yellow); border-color: oklch(70% 0.1 92); background: oklch(31% 0.06 92); }
+
+    .stage-board {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(108px, 1fr));
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+    }
+    .stage-col {
+      min-height: 168px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--surface);
+      padding: 10px;
+    }
+    .stage-col h3 {
+      display: flex;
+      justify-content: space-between;
+      margin: 0 0 10px;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+    .deal-card {
+      padding: 9px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: var(--surface-2);
+      margin-bottom: 7px;
+      cursor: pointer;
+    }
+    .deal-card:hover { border-color: var(--line-strong); }
+    .deal-card strong { display: block; font-size: 12px; line-height: 1.25; }
+    .deal-card span { display: block; margin-top: 4px; color: var(--muted); font-family: var(--mono); font-size: 11px; }
+
+    .action-list { display: grid; gap: 8px; }
+    .action-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 10px;
+      align-items: center;
+      padding: 10px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: var(--surface-2);
+    }
+    .action-row strong { display: block; font-size: 13px; }
+    .action-row span { display: block; margin-top: 3px; color: var(--muted); font-size: 12px; }
+
+    .bar-list { display: grid; gap: 9px; }
+    .bar-line {
+      display: grid;
+      grid-template-columns: 130px minmax(0, 1fr) 52px;
+      gap: 10px;
+      align-items: center;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .track {
+      height: 10px;
+      border-radius: 999px;
+      background: oklch(18% 0.014 78);
+      overflow: clip;
+      border: 1px solid var(--line);
+    }
+    .fill {
+      height: 100%;
+      width: 0;
+      background: linear-gradient(90deg, var(--accent), oklch(73% 0.1 236));
+    }
+
+    .empty {
+      padding: 18px;
+      border: 1px dashed var(--line-strong);
+      border-radius: var(--radius);
+      color: var(--muted);
+      background: oklch(19% 0.014 78 / .6);
+      line-height: 1.5;
+    }
+    .toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      z-index: 80;
+      padding: 11px 14px;
+      border: 1px solid oklch(62% 0.09 151);
+      border-radius: 7px;
+      background: var(--green-soft);
+      box-shadow: var(--shadow);
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+    .toast.bad {
+      border-color: oklch(58% 0.11 30);
+      background: var(--red-soft);
+    }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .status-line {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      align-items: center;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .kbd {
+      padding: 2px 5px;
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      background: var(--surface-2);
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 11px;
+    }
+    .split-actions { display: flex; flex-wrap: wrap; gap: 7px; }
+    .call-script {
+      padding: 14px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: oklch(18% 0.014 78);
+      color: var(--text);
+      line-height: 1.55;
+    }
+    .consent-box {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--surface-2);
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.45;
+    }
+    .consent-box input { width: auto; margin-top: 2px; }
+
+    @media (max-width: 1100px) {
+      .shell { grid-template-columns: 1fr; }
+      .sidebar {
+        position: sticky;
+        top: 63px;
+        z-index: 15;
+        border-right: 0;
+        border-bottom: 1px solid var(--line);
+        overflow-x: auto;
+        padding: 10px;
+      }
+      .nav-group { display: flex; min-width: max-content; }
+      .nav-button { width: auto; }
+      .side-note { display: none; }
+      .grid.main, .grid.two, .grid.three, .grid.four { grid-template-columns: 1fr; }
+      .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .form-grid, .form-grid.three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .field.span-3, .field.span-4 { grid-column: span 2; }
+      .fit-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 680px) {
+      .topbar { grid-template-columns: 1fr; padding: 12px; }
+      .content { padding: 14px; }
+      .page-head { grid-template-columns: 1fr; }
+      .metric-grid, .form-grid, .form-grid.three { grid-template-columns: 1fr; }
+      .field.span-2, .field.span-3, .field.span-4 { grid-column: span 1; }
+      .fit-grid { grid-template-columns: 1fr; }
+      table { min-width: 860px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="mark">CRS</div>
+      <div>
+        <h1>System-Based Client Response System</h1>
+        <p id="todayLine">Local command center</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button class="btn ghost small" id="backupBtn">Export backup</button>
+      <label class="btn ghost small" for="importFile">Import backup</label>
+      <input id="importFile" type="file" accept="application/json" hidden>
+      <input class="sync-input" id="syncEmail" type="email" placeholder="email">
+      <input class="sync-input sync-pass" id="syncPassword" type="password" placeholder="password">
+      <button class="btn ghost small" id="syncSignUpBtn" type="button">Create login</button>
+      <button class="btn ghost small" id="syncSignInBtn" type="button">Sign in</button>
+      <button class="btn ghost small" id="syncPullBtn" type="button">Pull cloud</button>
+      <button class="btn primary small" id="syncPushBtn" type="button">Push cloud</button>
+      <button class="btn ghost small" id="syncSignOutBtn" type="button">Sign out</button>
+      <span class="sync-state" id="syncState">Cloud off</span>
+      <a class="btn primary small" href="assets/SystemBased_CRS_Offer.pdf" target="_blank">Offer PDF</a>
+      <a class="btn ghost small" href="assets/SystemBased_CRS_Operations_Workbook.xlsx" target="_blank">Workbook</a>
+      <a class="btn ghost small" href="docs/CRS_Operating_Manual.html" target="_blank">Manual</a>
+      <a class="btn ghost small" href="START_HERE.html">Launcher</a>
+    </div>
+  </header>
+
+  <div class="shell">
+    <aside class="sidebar">
+      <nav class="nav-group" aria-label="CRS sections">
+        <button class="nav-button active" data-tab="command">Command <span class="nav-count" id="navDue">0</span></button>
+        <button class="nav-button" data-tab="leads">Leads <span class="nav-count" id="navLeads">0</span></button>
+        <button class="nav-button" data-tab="pipeline">Pipeline <span class="nav-count" id="navPipe">0</span></button>
+        <button class="nav-button" data-tab="reports">Reports <span class="nav-count" id="navRates">0%</span></button>
+        <button class="nav-button" data-tab="calendar">Calendar <span class="nav-count" id="navEvents">0</span></button>
+        <button class="nav-button" data-tab="docs">Docs <span class="nav-count" id="navDocs">0</span></button>
+        <button class="nav-button" data-tab="money">Money <span class="nav-count" id="navMoney">$0</span></button>
+        <button class="nav-button" data-tab="settings">Settings</button>
+      </nav>
+      <div class="side-note">
+        Cloud sync ready. Sign in, then use Pull cloud / Push cloud. The app still keeps a local backup in this browser for safety.
+      </div>
+    </aside>
+
+    <main class="content">
+      <section id="tab-command" class="tab-view active">
+        <div class="page-head">
+          <div>
+            <div class="eyebrow">Daily Control</div>
+            <h2>Do the next revenue action.</h2>
+            <p>Source, call, follow up, book, trial, close. The dashboard turns those steps into counts and reminders so nothing has to live in your head.</p>
+          </div>
+          <div class="status-line">
+            <span class="pill a" id="saveState">Saved locally</span>
+            <span class="pill warning">Backup before switching devices</span>
+          </div>
+        </div>
+
+        <div class="grid main">
+          <div class="grid">
+            <section class="panel">
+              <div class="panel-head">
+                <h3 class="panel-title">Today</h3>
+                <span class="hint" id="dailyHint">One niche, one area, one call block.</span>
+              </div>
+              <div class="panel-pad">
+                <div class="metric-grid" id="metricGrid"></div>
+              </div>
+            </section>
+
+            <section class="panel">
+              <div class="panel-head">
+                <h3 class="panel-title">Pipeline Stages</h3>
+                <span class="hint">Click a card to edit that lead.</span>
+              </div>
+              <div class="panel-pad">
+                <div class="stage-board" id="stageBoard"></div>
+              </div>
+            </section>
+
+            <section class="panel">
+              <div class="panel-head">
+                <h3 class="panel-title">Call Desk</h3>
+                <span class="hint">Use this for the next A/B lead.</span>
+              </div>
+              <div class="panel-pad grid">
+                <div id="nextLeadBox"></div>
+                <div class="call-script">
+                  <strong>Core opener:</strong>
+                  Hey, this is Luke with Client Response System. I work with local businesses on missed calls, slow follow-up, and leads that fall through the cracks. Quick question: when you miss a call or someone reaches out after hours, do you have a system that responds, captures their info, and reminds you to follow up?
+                </div>
+                <textarea id="quickCallNotes" placeholder="Call notes, objection, quote, owner pain, next step"></textarea>
+                <div class="split-actions">
+                  <button class="btn success" data-action="quick-outcome" data-outcome="booked">Booked demo</button>
+                  <button class="btn primary" data-action="quick-outcome" data-outcome="send_info">Sent info</button>
+                  <button class="btn" data-action="quick-outcome" data-outcome="no_answer">No answer</button>
+                  <button class="btn" data-action="quick-outcome" data-outcome="maybe">Maybe / busy</button>
+                  <button class="btn danger" data-action="quick-outcome" data-outcome="not_interested">Not interested</button>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <div class="grid">
+            <section class="panel">
+              <div class="panel-head">
+                <h3 class="panel-title">Next Actions</h3>
+                <button class="btn small ghost" data-action="tab" data-target="calendar">Calendar</button>
+              </div>
+              <div class="panel-pad">
+                <div class="action-list" id="nextActions"></div>
+              </div>
+            </section>
+
+            <section class="panel">
+              <div class="panel-head">
+                <h3 class="panel-title">Funnel</h3>
+                <span class="hint">Live conversion math</span>
+              </div>
+              <div class="panel-pad">
+                <div class="bar-list" id="funnelBars"></div>
+              </div>
+            </section>
+
+            <section class="panel">
+              <div class="panel-head">
+                <h3 class="panel-title">Trial Proof</h3>
+              </div>
+              <div class="panel-pad">
+                <p>For active trials, track calls captured, leads recovered, appointments booked, estimated revenue protected, and owner time saved. That proof is what turns a 14-day trial into $300/month.</p>
+              </div>
+            </section>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-leads" class="tab-view">
+        <div class="page-head">
+          <div>
+            <div class="eyebrow">Lead Database</div>
+            <h2>One lead list, one next step.</h2>
+            <p>Add leads, score fit, filter the call list, and keep every prospect tied to a stage and value.</p>
+          </div>
+          <div class="top-actions">
+            <button class="btn ghost" id="exportCsvBtn">Export leads CSV</button>
+            <button class="btn primary" id="newLeadBtn">New lead</button>
+          </div>
+        </div>
+
+        <section class="panel" style="margin-bottom:14px">
+          <div class="panel-head">
+            <h3 class="panel-title" id="leadFormTitle">Add lead</h3>
+            <span class="hint"><span id="fitScoreLabel">0</span>/10 fit score</span>
+          </div>
+          <div class="panel-pad">
+            <form id="leadForm" class="grid">
+              <input type="hidden" id="leadEditId">
+              <div class="form-grid">
+                <div class="field span-2"><label>Business name *</label><input id="leadName" required></div>
+                <div class="field"><label>Phone *</label><input id="leadPhone" required></div>
+                <div class="field"><label>Owner/contact</label><input id="leadOwner"></div>
+                <div class="field"><label>Email</label><input id="leadEmail" type="email"></div>
+                <div class="field"><label>Website</label><input id="leadWebsite"></div>
+                <div class="field"><label>Google profile</label><input id="leadGbp"></div>
+                <div class="field"><label>City</label><input id="leadCity"></div>
+                <div class="field"><label>Niche</label><input id="leadNiche" placeholder="Auto/detailing"></div>
+                <div class="field"><label>Lead source</label><select id="leadSource"></select></div>
+                <div class="field"><label>Reviews</label><input id="leadReviews" type="number" min="0"></div>
+                <div class="field"><label>Rating</label><input id="leadRating" type="number" min="0" max="5" step="0.1"></div>
+                <div class="field"><label>Website status</label><select id="leadWebsiteStatus"></select></div>
+                <div class="field"><label>Booking link</label><select id="leadBooking"><option value="">Unknown</option><option value="Y">Yes</option><option value="N">No</option></select></div>
+                <div class="field"><label>Stage</label><select id="leadStage"></select></div>
+                <div class="field"><label>Monthly value</label><input id="leadValue" type="number" min="0" step="25" value="300"></div>
+                <div class="field"><label>Next touch</label><input id="leadNextTouch" type="date"></div>
+                <div class="field span-4"><label>Pain angle</label><input id="leadPain" placeholder="closed Sundays, loses weekend calls"></div>
+                <div class="field span-4"><label>Notes</label><textarea id="leadNotes"></textarea></div>
+              </div>
+              <div>
+                <label>Fit signals</label>
+                <div class="fit-grid" id="fitGrid"></div>
+              </div>
+              <div class="split-actions">
+                <button class="btn primary" type="submit">Save lead</button>
+                <button class="btn ghost" type="button" id="resetLeadFormBtn">Clear</button>
+                <button class="btn danger" type="button" id="deleteLeadBtn" hidden>Delete lead</button>
+              </div>
+            </form>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <h3 class="panel-title">Leads</h3>
+            <span class="hint" id="leadCountHint">0 total</span>
+          </div>
+          <div class="panel-pad">
+            <div class="toolbar">
+              <input id="leadSearch" placeholder="Search business, city, niche, phone" style="max-width:360px">
+              <select id="leadPriorityFilter" style="max-width:170px">
+                <option value="">All priorities</option>
+                <option value="A">A only</option>
+                <option value="B">B only</option>
+                <option value="C">C only</option>
+                <option value="Skip">Skip</option>
+              </select>
+              <select id="leadStageFilter" style="max-width:190px"></select>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Business</th>
+                    <th>Priority</th>
+                    <th>Stage</th>
+                    <th>Source</th>
+                    <th>Fit</th>
+                    <th>Next touch</th>
+                    <th>Value</th>
+                    <th>Last outcome</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="leadTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </section>
+
+      <section id="tab-pipeline" class="tab-view">
+        <div class="page-head">
+          <div>
+            <div class="eyebrow">Deal Flow</div>
+            <h2>Forecast the money before it closes.</h2>
+            <p>Stages drive weighted pipeline. Won clients become monthly recurring revenue.</p>
+          </div>
+        </div>
+        <div class="grid two">
+          <section class="panel">
+            <div class="panel-head"><h3 class="panel-title">Pipeline Board</h3></div>
+            <div class="panel-pad"><div class="stage-board" id="pipelineBoard"></div></div>
+          </section>
+          <section class="panel">
+            <div class="panel-head"><h3 class="panel-title">Stage Forecast</h3></div>
+            <div class="panel-pad">
+              <div class="table-wrap">
+                <table style="min-width:620px">
+                  <thead><tr><th>Stage</th><th>Leads</th><th>Total MRR</th><th>Probability</th><th>Weighted</th></tr></thead>
+                  <tbody id="forecastBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <section id="tab-reports" class="tab-view">
+        <div class="page-head">
+          <div>
+            <div class="eyebrow">Reporting</div>
+            <h2>Know what is working.</h2>
+            <p>Track the real sales process: sourced to call, call to demo, demo to trial, trial to close, and which niches or sources are paying off.</p>
+          </div>
+        </div>
+        <div class="grid two">
+          <section class="panel">
+            <div class="panel-head"><h3 class="panel-title">Conversion Rates</h3></div>
+            <div class="panel-pad"><div id="rateTable"></div></div>
+          </section>
+          <section class="panel">
+            <div class="panel-head"><h3 class="panel-title">Best Sources</h3></div>
+            <div class="panel-pad"><div class="bar-list" id="sourceBars"></div></div>
+          </section>
+          <section class="panel">
+            <div class="panel-head"><h3 class="panel-title">Best Niches</h3></div>
+            <div class="panel-pad"><div class="bar-list" id="nicheBars"></div></div>
+          </section>
+          <section class="panel">
+            <div class="panel-head"><h3 class="panel-title">Formula Notes</h3></div>
+            <div class="panel-pad">
+              <p>Called means the lead has at least one call log. Demo means stage is Demo Booked, Trial Active, or Won. Trial means Trial Active or Won. Close means Won. Weighted pipeline equals monthly value times stage probability.</p>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <section id="tab-calendar" class="tab-view">
+        <div class="page-head">
+          <div>
+            <div class="eyebrow">Bookings</div>
+            <h2>Calendar holds and reminders.</h2>
+            <p>Store the operational calendar here and use the Google Calendar link for actual bookings until API sync is added.</p>
+          </div>
+        </div>
+        <div class="grid two">
+          <section class="panel">
+            <div class="panel-head"><h3 class="panel-title">Add event</h3></div>
+            <div class="panel-pad">
+              <form id="eventForm" class="grid">
+                <div class="form-grid three">
+                  <div class="field"><label>Type</label><select id="eventType"><option>Demo</option><option>Follow-up</option><option>Trial Check</option><option>Close Call</option><option>Internal</option></select></div>
+                  <div class="field"><label>Lead</label><select id="eventLead"></select></div>
+                  <div class="field"><label>Start</label><input id="eventStart" type="datetime-local" required></div>
+                  <div class="field"><label>Duration minutes</label><input id="eventDuration" type="number" value="30" min="5"></div>
+                  <div class="field span-2"><label>Title</label><input id="eventTitle" placeholder="CRS demo with client"></div>
+                  <div class="field span-3"><label>Notes</label><textarea id="eventNotes"></textarea></div>
+                </div>
+                <button class="btn primary" type="submit">Save event</button>
+              </form>
+            </div>
+          </section>
+          <section class="panel">
+            <div class="panel-head"><h3 class="panel-title">Upcoming</h3></div>
+            <div class="panel-pad"><div class="action-list" id="eventList"></div></div>
+          </section>
+        </div>
+      </section>
+
+      <section id="tab-docs" class="tab-view">
+        <div class="page-head">
+          <div>
+            <div class="eyebrow">Documents And Recordings</div>
+            <h2>Keep proof close to the deal.</h2>
+            <p>Store document links here. For real storage, use Google Drive, GoHighLevel, iCloud Drive, or Supabase Storage. Browser audio recordings are local to this device.</p>
+          </div>
+        </div>
+        <div class="grid two">
+          <section class="panel">
+            <div class="panel-head"><h3 class="panel-title">Add document</h3></div>
+            <div class="panel-pad">
+              <form id="docForm" class="grid">
+                <div class="form-grid three">
+                  <div class="field"><label>Type</label><select id="docType"><option>Offer PDF</option><option>Contract</option><option>Invoice</option><option>Trial Report</option><option>Call Recording</option><option>Notes</option></select></div>
+                  <div class="field"><label>Lead</label><select id="docLead"></select></div>
+                  <div class="field"><label>Status</label><select id="docStatus"><option>Draft</option><option>Sent</option><option>Signed</option><option>Paid</option><option>Stored</option></select></div>
+                  <div class="field span-3"><label>Title</label><input id="docTitle" required></div>
+                  <div class="field span-3"><label>Link or file path</label><input id="docLink" placeholder="Google Drive, GHL, Stripe, local path"></div>
+                  <div class="field span-3"><label>Notes</label><textarea id="docNotes"></textarea></div>
+                </div>
+                <button class="btn primary" type="submit">Save document</button>
+              </form>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head"><h3 class="panel-title">Browser call recording</h3></div>
+            <div class="panel-pad grid">
+              <div class="consent-box">
+                <input type="checkbox" id="recordConsent">
+                <div>
+                  <strong>Consent required before recording.</strong>
+                  <div>Ask clearly and record the consent at the start. Some states require all-party consent. Use signed contracts and paid invoices as the official close.</div>
+                </div>
+              </div>
+              <div class="form-grid">
+                <div class="field span-2"><label>Lead</label><select id="recordLead"></select></div>
+                <div class="field span-2"><label>Recording title</label><input id="recordTitle" placeholder="Demo agreement call"></div>
+              </div>
+              <div class="split-actions">
+                <button class="btn primary" id="startRecordBtn" type="button">Start recording</button>
+                <button class="btn danger" id="stopRecordBtn" type="button" disabled>Stop recording</button>
+              </div>
+              <div class="hint" id="recordStatus">Use localhost or HTTPS if the browser blocks microphone access.</div>
+            </div>
+          </section>
+
+          <section class="panel" style="grid-column:1 / -1">
+            <div class="panel-head"><h3 class="panel-title">Document Vault</h3></div>
+            <div class="panel-pad"><div class="table-wrap"><table><thead><tr><th>Title</th><th>Type</th><th>Lead</th><th>Status</th><th>Created</th><th>Link</th><th>Actions</th></tr></thead><tbody id="docTableBody"></tbody></table></div></div>
+          </section>
+        </div>
+      </section>
+
+      <section id="tab-money" class="tab-view">
+        <div class="page-head">
+          <div>
+            <div class="eyebrow">Contracts And Payments</div>
+            <h2>Track cash and MRR.</h2>
+            <p>Keep invoice status and payment links tied to each deal. Stripe or GoHighLevel should handle actual payment collection.</p>
+          </div>
+        </div>
+        <div class="grid two">
+          <section class="panel">
+            <div class="panel-head"><h3 class="panel-title">Add invoice/payment</h3></div>
+            <div class="panel-pad">
+              <form id="paymentForm" class="grid">
+                <div class="form-grid">
+                  <div class="field"><label>Lead</label><select id="payLead"></select></div>
+                  <div class="field"><label>Status</label><select id="payStatus"><option>Draft</option><option>Sent</option><option>Paid</option><option>Overdue</option><option>Void</option></select></div>
+                  <div class="field"><label>Amount</label><input id="payAmount" type="number" min="0" value="300"></div>
+                  <div class="field"><label>Due date</label><input id="payDue" type="date"></div>
+                  <div class="field span-2"><label>Payment link</label><input id="payLink" placeholder="Stripe, GHL, Square"></div>
+                  <div class="field span-2"><label>Contract link</label><input id="payContract" placeholder="Google Drive or e-sign link"></div>
+                  <div class="field span-4"><label>Notes</label><textarea id="payNotes"></textarea></div>
+                </div>
+                <button class="btn primary" type="submit">Save payment record</button>
+              </form>
+            </div>
+          </section>
+          <section class="panel">
+            <div class="panel-head"><h3 class="panel-title">Money Summary</h3></div>
+            <div class="panel-pad"><div class="metric-grid" id="moneyMetrics"></div></div>
+          </section>
+          <section class="panel" style="grid-column:1 / -1">
+            <div class="panel-head"><h3 class="panel-title">Payments</h3></div>
+            <div class="panel-pad"><div class="table-wrap"><table><thead><tr><th>Client</th><th>Status</th><th>Amount</th><th>Due</th><th>Payment</th><th>Contract</th><th>Actions</th></tr></thead><tbody id="paymentTableBody"></tbody></table></div></div>
+          </section>
+        </div>
+      </section>
+
+      <section id="tab-settings" class="tab-view">
+        <div class="page-head">
+          <div>
+            <div class="eyebrow">System Settings</div>
+            <h2>Local now, cloud when ready.</h2>
+            <p>This version saves to browser storage and IndexedDB. It is intentionally simple so you can sell now.</p>
+          </div>
+        </div>
+        <div class="grid two">
+          <section class="panel">
+            <div class="panel-head"><h3 class="panel-title">Backup controls</h3></div>
+            <div class="panel-pad grid">
+              <p>Export a JSON backup before moving to another device. Import replaces local command-center data with the backup contents.</p>
+              <div class="split-actions">
+                <button class="btn primary" id="backupBtn2">Export backup</button>
+                <label class="btn" for="importFile2">Import backup</label>
+                <input id="importFile2" type="file" accept="application/json" hidden>
+              </div>
+            </div>
+          </section>
+          <section class="panel">
+            <div class="panel-head"><h3 class="panel-title">Cloud path</h3></div>
+            <div class="panel-pad">
+              <p><strong>Fastest sync:</strong> Google Sheets as the shared database. <strong>Best CRM fit:</strong> GoHighLevel for calendars, SMS/email, invoices, pipelines, and client workflows. <strong>Scalable app:</strong> Supabase or Firebase for login, real-time sync, and file storage.</p>
+            </div>
+          </section>
+          <section class="panel">
+            <div class="panel-head"><h3 class="panel-title">Legacy tools</h3></div>
+            <div class="panel-pad">
+              <p>The old Sourcing, Dial Queue, Console, and Follow-up Radar pages can still be used. This command center is designed to replace the missing home, reporting, documents, payments, and backup layer.</p>
+            </div>
+          </section>
+          <section class="panel">
+            <div class="panel-head"><h3 class="panel-title">Compliance reminders</h3></div>
+            <div class="panel-pad">
+              <p>Keep opt-outs. Do not imply you are Google. Be careful with cold SMS and automated calls. Record calls only after consent, and use written contracts/invoices for the real close.</p>
+            </div>
+          </section>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    // ===== SUPABASE CLOUD SYNC CONFIG =====
+    // Step 1: Create Supabase project. Step 2: paste Project URL and anon public key below.
+    // Leave these placeholders if you want local-only mode.
+    const SUPABASE_URL = "https://qdqfvrfimtlbyeaorlco.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_EdJg-Wg4AYV7gXjF9OnesA_0ZiyGBiG";
+    const CRS_CLOUD_TABLE = "crs_profiles";
+
+    const STORE = {
+      leads: "crs_leads",
+      settings: "crs_settings",
+      documents: "crs_documents_v1",
+      payments: "crs_payments_v1",
+      events: "crs_calendar_v1"
+    };
+    const FIT_DEFS = [
+      ["phoneHeavy", "Phone-heavy", "calls drive sales"],
+      ["ownerOp", "Owner-op", "owner feels the pain"],
+      ["highTicket", "$100+ job", "one close matters"],
+      ["weakSite", "Weak/no site", "capture gap"],
+      ["noBooking", "No booking", "manual scheduling"],
+      ["hasReviews", "Has reviews", "real demand"],
+      ["activeSocial", "Active social", "reachable"],
+      ["newOpening", "New/opening", "fresh timing"],
+      ["serviceArea", "Service-area", "mobile/on-site"],
+      ["missesCalls", "Misses calls", "stated pain"]
+    ];
+    const STAGES = ["New", "Called", "Demo Booked", "Trial Active", "Won", "Lost"];
+    const STAGE_PROB = { "New": .08, "Called": .18, "Demo Booked": .45, "Trial Active": .68, "Won": 1, "Lost": 0 };
+    const SOURCES = ["", "Google Maps", "Sunbiz", "Facebook", "Instagram", "Straightline", "Referral", "Chamber", "Other"];
+    const WEBSITE_STATUS = ["", "None", "Weak", "Good"];
+    let activeNextLeadId = null;
+    let toastTimer = null;
+    let recorder = null;
+    let recordStream = null;
+    let recordChunks = [];
+
+    const $ = (id) => document.getElementById(id);
+    const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+    const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    const todayKey = () => new Date().toDateString();
+    const isoDate = (d = new Date()) => d.toISOString().slice(0, 10);
+    const money = (n) => "$" + (Number(n) || 0).toLocaleString(undefined, { maximumFractionDigits: 0 });
+    const pct = (num, den) => den ? Math.round((num / den) * 100) + "%" : "0%";
+
+    function readStore(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch {
+        return fallback;
+      }
+    }
+    function writeStore(key, value) {
+      localStorage.setItem(key, JSON.stringify(value));
+      setSaved();
+      if (window.crsScheduleCloudSave) window.crsScheduleCloudSave();
+    }
+    function setSaved() {
+      const el = $("saveState");
+      if (!el) return;
+      el.textContent = "Saved locally";
+    }
+    function toast(message, bad = false) {
+      clearTimeout(toastTimer);
+      document.querySelector(".toast")?.remove();
+      const el = document.createElement("div");
+      el.className = "toast" + (bad ? " bad" : "");
+      el.textContent = message;
+      document.body.appendChild(el);
+      toastTimer = setTimeout(() => el.remove(), 1800);
+    }
+    function priorityOf(score) {
+      if (score >= 8) return "A";
+      if (score >= 6) return "B";
+      if (score >= 4) return "C";
+      return "Skip";
+    }
+    function priorityClass(priority) {
+      return priority === "A" ? "a" : priority === "B" ? "b" : priority === "C" ? "c" : "skip";
+    }
+    function stageFromLead(lead) {
+      if (lead.stage && STAGES.includes(lead.stage)) return lead.stage;
+      if (lead._lastOutcome === "booked") return "Demo Booked";
+      if (lead._lastOutcome === "not_interested" || lead._lastOutcome === "bad_fit") return "Lost";
+      if ((lead.callLog || []).length) return "Called";
+      return "New";
+    }
+    function normalizeLead(lead) {
+      const fit = { ...Object.fromEntries(FIT_DEFS.map(([key]) => [key, false])), ...(lead.fit || {}) };
+      const fitScore = Number.isFinite(Number(lead.fitScore)) ? Number(lead.fitScore) : Object.values(fit).filter(Boolean).length;
+      return {
+        id: lead.id || uid(),
+        dateFound: lead.dateFound || new Date().toISOString(),
+        businessName: lead.businessName || lead.name || "",
+        ownerContact: lead.ownerContact || "",
+        phone: lead.phone || "",
+        email: lead.email || "",
+        website: lead.website || "",
+        googleProfile: lead.googleProfile || "",
+        city: lead.city || "",
+        niche: lead.niche || "",
+        leadSource: lead.leadSource || "",
+        reviewsCount: Number(lead.reviewsCount) || 0,
+        rating: Number(lead.rating) || 0,
+        websiteStatus: lead.websiteStatus || "",
+        bookingLink: Boolean(lead.bookingLink),
+        fit,
+        fitScore,
+        priority: lead.priority || priorityOf(fitScore),
+        painAngle: lead.painAngle || "",
+        inGhl: Boolean(lead.inGhl),
+        nextStep: lead.nextStep || "",
+        notes: lead.notes || "",
+        callLog: Array.isArray(lead.callLog) ? lead.callLog : [],
+        followups: Array.isArray(lead.followups) ? lead.followups : [],
+        stage: STAGES.includes(lead.stage) ? lead.stage : stageFromLead(lead),
+        dealValue: Number(lead.dealValue) || 300,
+        probability: Number.isFinite(Number(lead.probability)) ? Number(lead.probability) : STAGE_PROB[stageFromLead(lead)],
+        nextTouch: lead.nextTouch || "",
+        demoAt: lead.demoAt || "",
+        trialStart: lead.trialStart || "",
+        trialEnd: lead.trialEnd || "",
+        _sessionId: lead._sessionId || null,
+        _calledToday: lead._calledToday || "",
+        _lastOutcome: lead._lastOutcome || ""
+      };
+    }
+    function getLeads() { return readStore(STORE.leads, []).map(normalizeLead); }
+    function saveLeads(leads) { writeStore(STORE.leads, leads.map(normalizeLead)); }
+    function getDocs() { return readStore(STORE.documents, []); }
+    function saveDocs(docs) { writeStore(STORE.documents, docs); }
+    function getPayments() { return readStore(STORE.payments, []); }
+    function savePayments(payments) { writeStore(STORE.payments, payments); }
+    function getEvents() { return readStore(STORE.events, []); }
+    function saveEvents(events) { writeStore(STORE.events, events); }
+
+    function allCalls(leads = getLeads()) {
+      return leads.flatMap(lead => (lead.callLog || []).map(call => ({ ...call, leadId: lead.id, biz: lead.businessName })));
+    }
+    function pendingFollowups(leads = getLeads()) {
+      const items = [];
+      leads.forEach(lead => {
+        (lead.followups || []).forEach((f, index) => {
+          if (!f.sent) items.push({ lead, followup: f, index, due: f.dueAt || f.due || "" });
+        });
+      });
+      return items.sort((a, b) => new Date(a.due || 0) - new Date(b.due || 0));
+    }
+    function dueFollowups(leads = getLeads()) {
+      const today = new Date();
+      today.setHours(23, 59, 59, 999);
+      return pendingFollowups(leads).filter(item => item.due && new Date(item.due) <= today);
+    }
+    function getStats() {
+      const leads = getLeads();
+      const calls = allCalls(leads);
+      const todayCalls = calls.filter(c => new Date(c.ts).toDateString() === todayKey());
+      const demos = leads.filter(l => ["Demo Booked", "Trial Active", "Won"].includes(l.stage)).length;
+      const trials = leads.filter(l => ["Trial Active", "Won"].includes(l.stage)).length;
+      const won = leads.filter(l => l.stage === "Won");
+      const called = leads.filter(l => (l.callLog || []).length).length;
+      const abReady = leads.filter(l => ["A", "B"].includes(l.priority) && !["Won", "Lost"].includes(l.stage)).length;
+      const weighted = leads.reduce((sum, l) => sum + ((Number(l.dealValue) || 0) * (STAGE_PROB[l.stage] ?? 0)), 0);
+      const openMrr = leads.filter(l => !["Won", "Lost"].includes(l.stage)).reduce((sum, l) => sum + (Number(l.dealValue) || 0), 0);
+      const wonMrr = won.reduce((sum, l) => sum + (Number(l.dealValue) || 0), 0);
+      return { leads, calls, todayCalls, demos, trials, won, called, abReady, weighted, openMrr, wonMrr, due: dueFollowups(leads), pending: pendingFollowups(leads) };
+    }
+
+    function renderMetrics(stats) {
+      const bookedToday = stats.todayCalls.filter(c => c.outcome === "booked").length;
+      const sourcedToday = stats.leads.filter(l => (l.dateFound || "").slice(0, 10) === isoDate()).length;
+      const metrics = [
+        [stats.leads.length, "Total leads", `${stats.abReady} A/B call-ready`],
+        [sourcedToday, "Sourced today", "Target 20-30 nightly"],
+        [stats.todayCalls.length, "Calls today", `${bookedToday} demos booked`],
+        [stats.due.length, "Due follow-ups", `${stats.pending.length} total pending`],
+        [stats.trials, "Trials active/won", `${stats.demos} demo+ pipeline`],
+        [money(stats.weighted), "Weighted MRR", `${money(stats.openMrr)} open MRR`],
+        [money(stats.wonMrr), "Won MRR", `${stats.won.length} accounts won`],
+        [pct(stats.demos, stats.called), "Call to demo", `${stats.called} leads called`]
+      ];
+      $("metricGrid").innerHTML = metrics.map(([value, label, sub]) => `
+        <div class="metric"><div class="value">${escapeHtml(value)}</div><div class="label">${escapeHtml(label)}</div><div class="sub">${escapeHtml(sub)}</div></div>
+      `).join("");
+    }
+
+    function renderStageBoard(targetId, leads = getLeads()) {
+      const grouped = Object.fromEntries(STAGES.map(stage => [stage, []]));
+      leads.forEach(lead => grouped[lead.stage]?.push(lead));
+      $(targetId).innerHTML = STAGES.map(stage => {
+        const group = grouped[stage].sort((a, b) => (b.fitScore || 0) - (a.fitScore || 0)).slice(0, 5);
+        return `
+          <div class="stage-col">
+            <h3><span>${stage}</span><span>${grouped[stage].length}</span></h3>
+            ${group.length ? group.map(lead => `
+              <div class="deal-card" data-action="edit-lead" data-id="${lead.id}">
+                <strong>${escapeHtml(lead.businessName || "Unnamed")}</strong>
+                <span>${escapeHtml(lead.priority)} / ${lead.fitScore} fit / ${money(lead.dealValue)}</span>
+              </div>
+            `).join("") : `<div class="dim" style="font-size:12px">No leads</div>`}
+          </div>
+        `;
+      }).join("");
+    }
+
+    function bestNextLead(leads = getLeads()) {
+      return leads
+        .filter(l => ["A", "B"].includes(l.priority) && !["Won", "Lost"].includes(l.stage) && l._calledToday !== todayKey())
+        .sort((a, b) => (b.fitScore - a.fitScore) || (new Date(a.dateFound) - new Date(b.dateFound)))[0] || null;
+    }
+    function renderNextLead(stats) {
+      const lead = bestNextLead(stats.leads);
+      activeNextLeadId = lead?.id || null;
+      if (!lead) {
+        $("nextLeadBox").innerHTML = `<div class="empty">No A/B leads are waiting for a call. Add leads or clear today's call marks if you are starting a new dial block.</div>`;
+        return;
+      }
+      $("nextLeadBox").innerHTML = `
+        <div class="action-row">
+          <div>
+            <strong>${escapeHtml(lead.businessName)}</strong>
+            <span>${escapeHtml([lead.phone, lead.city, lead.niche].filter(Boolean).join(" / "))}</span>
+            <span>${escapeHtml(lead.painAngle || "No pain angle saved yet")}</span>
+          </div>
+          <div class="split-actions">
+            <button class="btn small" data-action="copy-phone" data-phone="${escapeHtml(lead.phone)}">Copy phone</button>
+            <button class="btn small primary" data-action="edit-lead" data-id="${lead.id}">Edit</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderActions(stats) {
+      const rows = [];
+      stats.due.slice(0, 5).forEach(item => rows.push({
+        title: `Follow up: ${item.lead.businessName}`,
+        sub: `${item.followup.reason || "follow-up"} due ${formatDate(item.due)}`,
+        action: `<button class="btn small success" data-action="mark-followup" data-id="${item.lead.id}" data-index="${item.index}">Done</button>`
+      }));
+      getEvents().filter(e => new Date(e.startAt) >= new Date()).sort((a, b) => new Date(a.startAt) - new Date(b.startAt)).slice(0, 4).forEach(event => rows.push({
+        title: event.title || event.type,
+        sub: `${event.type} / ${formatDateTime(event.startAt)}`,
+        action: googleLink(event)
+      }));
+      getPayments().filter(p => p.status !== "Paid" && p.dueDate && new Date(p.dueDate) < new Date()).slice(0, 3).forEach(payment => rows.push({
+        title: `Invoice overdue: ${leadName(payment.leadId)}`,
+        sub: `${money(payment.amount)} due ${formatDate(payment.dueDate)}`,
+        action: `<button class="btn small" data-action="tab" data-target="money">Open</button>`
+      }));
+      if (!rows.length) {
+        $("nextActions").innerHTML = `<div class="empty">No urgent actions. Next best move: call the top A/B lead or source tonight's list.</div>`;
+        return;
+      }
+      $("nextActions").innerHTML = rows.map(row => `
+        <div class="action-row"><div><strong>${escapeHtml(row.title)}</strong><span>${escapeHtml(row.sub)}</span></div><div>${row.action}</div></div>
+      `).join("");
+    }
+
+    function renderFunnel(stats) {
+      const rows = [
+        ["Sourced to called", stats.called, stats.leads.length],
+        ["Called to demo", stats.demos, stats.called],
+        ["Demo to trial", stats.trials, stats.demos],
+        ["Trial to close", stats.won.length, stats.trials]
+      ];
+      $("funnelBars").innerHTML = rows.map(([label, num, den]) => {
+        const value = den ? Math.round((num / den) * 100) : 0;
+        return `<div class="bar-line"><span>${label}</span><div class="track"><div class="fill" style="width:${value}%"></div></div><strong>${value}%</strong></div>`;
+      }).join("");
+    }
+
+    function buildSelectOptions() {
+      fillSelect($("leadSource"), SOURCES);
+      fillSelect($("leadWebsiteStatus"), WEBSITE_STATUS);
+      fillSelect($("leadStage"), STAGES);
+      $("leadStageFilter").innerHTML = `<option value="">All stages</option>` + STAGES.map(s => `<option>${s}</option>`).join("");
+    }
+    function fillSelect(select, values) {
+      select.innerHTML = values.map(value => `<option value="${escapeHtml(value)}">${escapeHtml(value || "Unknown")}</option>`).join("");
+    }
+    function renderFitGrid(fit = {}) {
+      $("fitGrid").innerHTML = FIT_DEFS.map(([key, title, hint], index) => `
+        <button type="button" class="fit-tile ${fit[key] ? "on" : ""}" data-fit="${key}">
+          <strong>${index === 9 ? 0 : index + 1}. ${escapeHtml(title)}</strong>
+          <span>${escapeHtml(hint)}</span>
+        </button>
+      `).join("");
+      updateFitScoreLabel();
+    }
+    function currentFit() {
+      const fit = {};
+      FIT_DEFS.forEach(([key]) => fit[key] = Boolean(document.querySelector(`[data-fit="${key}"]`)?.classList.contains("on")));
+      return fit;
+    }
+    function updateFitScoreLabel() {
+      const score = Object.values(currentFit()).filter(Boolean).length;
+      $("fitScoreLabel").textContent = score;
+    }
+    function resetLeadForm() {
+      $("leadForm").reset();
+      $("leadEditId").value = "";
+      $("leadFormTitle").textContent = "Add lead";
+      $("leadValue").value = 300;
+      $("leadStage").value = "New";
+      $("deleteLeadBtn").hidden = true;
+      renderFitGrid({});
+    }
+    function leadFromForm() {
+      const fit = currentFit();
+      const fitScore = Object.values(fit).filter(Boolean).length;
+      return normalizeLead({
+        id: $("leadEditId").value || uid(),
+        dateFound: new Date().toISOString(),
+        businessName: $("leadName").value.trim(),
+        phone: $("leadPhone").value.trim(),
+        ownerContact: $("leadOwner").value.trim(),
+        email: $("leadEmail").value.trim(),
+        website: $("leadWebsite").value.trim(),
+        googleProfile: $("leadGbp").value.trim(),
+        city: $("leadCity").value.trim(),
+        niche: $("leadNiche").value.trim(),
+        leadSource: $("leadSource").value,
+        reviewsCount: Number($("leadReviews").value) || 0,
+        rating: Number($("leadRating").value) || 0,
+        websiteStatus: $("leadWebsiteStatus").value,
+        bookingLink: $("leadBooking").value === "Y",
+        stage: $("leadStage").value,
+        dealValue: Number($("leadValue").value) || 300,
+        nextTouch: $("leadNextTouch").value,
+        painAngle: $("leadPain").value.trim(),
+        notes: $("leadNotes").value.trim(),
+        fit,
+        fitScore,
+        priority: priorityOf(fitScore),
+        callLog: [],
+        followups: []
+      });
+    }
+    function saveLeadForm(event) {
+      event.preventDefault();
+      const lead = leadFromForm();
+      if (!lead.businessName || !lead.phone) {
+        toast("Need business name and phone", true);
+        return;
+      }
+      const leads = getLeads();
+      const index = leads.findIndex(l => l.id === lead.id);
+      if (index >= 0) {
+        lead.dateFound = leads[index].dateFound;
+        lead.callLog = leads[index].callLog || [];
+        lead.followups = leads[index].followups || [];
+        lead._calledToday = leads[index]._calledToday || "";
+        lead._lastOutcome = leads[index]._lastOutcome || "";
+        leads[index] = lead;
+      } else {
+        leads.unshift(lead);
+      }
+      saveLeads(leads);
+      resetLeadForm();
+      renderAll();
+      toast("Lead saved");
+    }
+    function editLead(id) {
+      const lead = getLeads().find(l => l.id === id);
+      if (!lead) return;
+      showTab("leads");
+      $("leadEditId").value = lead.id;
+      $("leadFormTitle").textContent = `Edit ${lead.businessName}`;
+      $("leadName").value = lead.businessName;
+      $("leadPhone").value = lead.phone;
+      $("leadOwner").value = lead.ownerContact;
+      $("leadEmail").value = lead.email;
+      $("leadWebsite").value = lead.website;
+      $("leadGbp").value = lead.googleProfile;
+      $("leadCity").value = lead.city;
+      $("leadNiche").value = lead.niche;
+      $("leadSource").value = lead.leadSource;
+      $("leadReviews").value = lead.reviewsCount || "";
+      $("leadRating").value = lead.rating || "";
+      $("leadWebsiteStatus").value = lead.websiteStatus;
+      $("leadBooking").value = lead.bookingLink ? "Y" : "N";
+      $("leadStage").value = lead.stage;
+      $("leadValue").value = lead.dealValue || 300;
+      $("leadNextTouch").value = lead.nextTouch || "";
+      $("leadPain").value = lead.painAngle;
+      $("leadNotes").value = lead.notes;
+      $("deleteLeadBtn").hidden = false;
+      renderFitGrid(lead.fit);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+    function deleteCurrentLead() {
+      const id = $("leadEditId").value;
+      if (!id || !confirm("Delete this lead and its activity?")) return;
+      saveLeads(getLeads().filter(l => l.id !== id));
+      resetLeadForm();
+      renderAll();
+      toast("Lead deleted");
+    }
+
+    function renderLeadTable() {
+      const search = $("leadSearch").value.trim().toLowerCase();
+      const priority = $("leadPriorityFilter").value;
+      const stage = $("leadStageFilter").value;
+      let leads = getLeads();
+      if (search) {
+        leads = leads.filter(l => [l.businessName, l.city, l.niche, l.phone, l.email, l.painAngle].some(v => String(v || "").toLowerCase().includes(search)));
+      }
+      if (priority) leads = leads.filter(l => l.priority === priority);
+      if (stage) leads = leads.filter(l => l.stage === stage);
+      leads.sort((a, b) => (b.fitScore - a.fitScore) || new Date(b.dateFound) - new Date(a.dateFound));
+      $("leadCountHint").textContent = `${leads.length} shown / ${getLeads().length} total`;
+      $("leadTableBody").innerHTML = leads.length ? leads.map(lead => `
+        <tr>
+          <td><strong>${escapeHtml(lead.businessName)}</strong><div class="muted">${escapeHtml([lead.phone, lead.city, lead.niche].filter(Boolean).join(" / "))}</div></td>
+          <td><span class="pill ${priorityClass(lead.priority)}">${lead.priority}</span></td>
+          <td><span class="pill ${lead.stage === "Won" ? "won" : lead.stage === "Lost" ? "lost" : ""}">${escapeHtml(lead.stage)}</span></td>
+          <td>${escapeHtml(lead.leadSource || "Unknown")}</td>
+          <td class="num">${lead.fitScore}/10</td>
+          <td>${escapeHtml(lead.nextTouch || nextFollowupDate(lead) || "")}</td>
+          <td class="num">${money(lead.dealValue)}</td>
+          <td>${escapeHtml(outcomeLabel(lead._lastOutcome))}</td>
+          <td class="nowrap">
+            <button class="btn small" data-action="edit-lead" data-id="${lead.id}">Edit</button>
+            <button class="btn small primary" data-action="stage-forward" data-id="${lead.id}">Advance</button>
+          </td>
+        </tr>
+      `).join("") : `<tr><td colspan="9"><div class="empty">No leads match this view. Add leads or clear filters.</div></td></tr>`;
+    }
+    function nextFollowupDate(lead) {
+      const pending = (lead.followups || []).filter(f => !f.sent && f.dueAt).sort((a, b) => new Date(a.dueAt) - new Date(b.dueAt))[0];
+      return pending ? formatDate(pending.dueAt) : "";
+    }
+    function outcomeLabel(outcome) {
+      return ({
+        booked: "Booked demo",
+        send_info: "Sent info",
+        no_answer: "No answer",
+        maybe: "Maybe / busy",
+        not_interested: "Not interested",
+        bad_fit: "Bad fit"
+      })[outcome] || "";
+    }
+    function quickOutcome(leadId, outcome) {
+      if (!leadId) {
+        toast("No active lead selected", true);
+        return;
+      }
+      const leads = getLeads();
+      const lead = leads.find(l => l.id === leadId);
+      if (!lead) return;
+      const notes = $("quickCallNotes").value.trim();
+      lead.callLog = lead.callLog || [];
+      lead.callLog.push({
+        ts: new Date().toISOString(),
+        mode: "cold",
+        outcome,
+        durationSec: 0,
+        notes,
+        biz: lead.businessName,
+        phone: lead.phone
+      });
+      lead._calledToday = todayKey();
+      lead._lastOutcome = outcome;
+      if (outcome === "booked") lead.stage = "Demo Booked";
+      else if (outcome === "not_interested" || outcome === "bad_fit") lead.stage = "Lost";
+      else if (lead.stage === "New") lead.stage = "Called";
+      if (["no_answer", "maybe", "send_info"].includes(outcome)) {
+        const dayOffset = outcome === "send_info" ? 3 : outcome === "maybe" ? 4 : 2;
+        const due = new Date();
+        due.setDate(due.getDate() + dayOffset);
+        lead.followups = lead.followups || [];
+        lead.followups.push({ dueAt: due.toISOString(), kind: "text", sent: false, reason: outcome });
+      }
+      saveLeads(leads);
+      $("quickCallNotes").value = "";
+      renderAll();
+      toast(`Logged ${outcomeLabel(outcome)}`);
+    }
+    function advanceStage(id) {
+      const leads = getLeads();
+      const lead = leads.find(l => l.id === id);
+      if (!lead) return;
+      const current = STAGES.indexOf(lead.stage);
+      lead.stage = STAGES[Math.min(current + 1, STAGES.length - 2)];
+      saveLeads(leads);
+      renderAll();
+      toast(`${lead.businessName} moved to ${lead.stage}`);
+    }
+    function markFollowup(id, index) {
+      const leads = getLeads();
+      const lead = leads.find(l => l.id === id);
+      if (!lead?.followups?.[index]) return;
+      lead.followups[index].sent = true;
+      lead.followups[index].sentAt = new Date().toISOString();
+      saveLeads(leads);
+      renderAll();
+      toast("Follow-up marked done");
+    }
+
+    function renderForecast() {
+      const leads = getLeads();
+      $("forecastBody").innerHTML = STAGES.map(stage => {
+        const group = leads.filter(l => l.stage === stage);
+        const total = group.reduce((sum, l) => sum + (Number(l.dealValue) || 0), 0);
+        const weighted = total * (STAGE_PROB[stage] ?? 0);
+        return `<tr><td>${stage}</td><td class="num">${group.length}</td><td class="num">${money(total)}</td><td class="num">${Math.round((STAGE_PROB[stage] ?? 0) * 100)}%</td><td class="num">${money(weighted)}</td></tr>`;
+      }).join("");
+    }
+    function renderReports(stats) {
+      const rows = [
+        ["Sourced", stats.leads.length, ""],
+        ["Called", stats.called, pct(stats.called, stats.leads.length)],
+        ["Demo booked", stats.demos, pct(stats.demos, stats.called)],
+        ["Trial active/won", stats.trials, pct(stats.trials, stats.demos)],
+        ["Won", stats.won.length, pct(stats.won.length, stats.trials)]
+      ];
+      $("rateTable").innerHTML = `<div class="table-wrap"><table style="min-width:520px"><thead><tr><th>Step</th><th>Count</th><th>Rate</th></tr></thead><tbody>${rows.map(r => `<tr><td>${r[0]}</td><td class="num">${r[1]}</td><td class="num">${r[2]}</td></tr>`).join("")}</tbody></table></div>`;
+      renderGroupBars("sourceBars", groupCounts(stats.leads, "leadSource"));
+      renderGroupBars("nicheBars", groupCounts(stats.leads, "niche"));
+    }
+    function groupCounts(items, key) {
+      const map = new Map();
+      items.forEach(item => {
+        const label = item[key] || "Unknown";
+        map.set(label, (map.get(label) || 0) + 1);
+      });
+      return [...map.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
+    }
+    function renderGroupBars(target, pairs) {
+      const max = Math.max(1, ...pairs.map(p => p[1]));
+      $(target).innerHTML = pairs.length ? pairs.map(([label, count]) => {
+        const value = Math.round((count / max) * 100);
+        return `<div class="bar-line"><span>${escapeHtml(label)}</span><div class="track"><div class="fill" style="width:${value}%"></div></div><strong>${count}</strong></div>`;
+      }).join("") : `<div class="empty">No data yet.</div>`;
+    }
+
+    function leadName(id) {
+      return getLeads().find(l => l.id === id)?.businessName || "Unassigned";
+    }
+    function leadOptions(selected = "") {
+      return `<option value="">Unassigned</option>` + getLeads().map(l => `<option value="${l.id}" ${l.id === selected ? "selected" : ""}>${escapeHtml(l.businessName)}</option>`).join("");
+    }
+    function renderLeadLinkedSelects() {
+      ["eventLead", "docLead", "recordLead", "payLead"].forEach(id => $(id).innerHTML = leadOptions());
+    }
+    function renderEvents() {
+      const events = getEvents().sort((a, b) => new Date(a.startAt) - new Date(b.startAt));
+      $("eventList").innerHTML = events.length ? events.map(event => `
+        <div class="action-row">
+          <div><strong>${escapeHtml(event.title || event.type)}</strong><span>${escapeHtml([event.type, leadName(event.leadId), formatDateTime(event.startAt)].filter(Boolean).join(" / "))}</span></div>
+          <div class="split-actions">${googleLink(event)}<button class="btn small danger" data-action="delete-event" data-id="${event.id}">Delete</button></div>
+        </div>
+      `).join("") : `<div class="empty">No events yet. Add demos, follow-ups, trial checks, and close calls.</div>`;
+    }
+    function saveEvent(event) {
+      event.preventDefault();
+      const start = $("eventStart").value;
+      if (!start) return;
+      const type = $("eventType").value;
+      const leadId = $("eventLead").value;
+      const title = $("eventTitle").value.trim() || `${type}${leadId ? " with " + leadName(leadId) : ""}`;
+      const events = getEvents();
+      events.push({
+        id: uid(),
+        type,
+        leadId,
+        title,
+        startAt: new Date(start).toISOString(),
+        duration: Number($("eventDuration").value) || 30,
+        notes: $("eventNotes").value.trim(),
+        createdAt: new Date().toISOString()
+      });
+      saveEvents(events);
+      $("eventForm").reset();
+      $("eventDuration").value = 30;
+      renderAll();
+      toast("Event saved");
+    }
+    function googleLink(event) {
+      const start = new Date(event.startAt);
+      const end = new Date(start.getTime() + (Number(event.duration) || 30) * 60000);
+      const fmt = d => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+      const params = new URLSearchParams({
+        action: "TEMPLATE",
+        text: event.title || event.type,
+        dates: `${fmt(start)}/${fmt(end)}`,
+        details: [event.notes, event.leadId ? `Lead: ${leadName(event.leadId)}` : ""].filter(Boolean).join("\n")
+      });
+      return `<a class="btn small" href="https://calendar.google.com/calendar/render?${params.toString()}" target="_blank">Google</a>`;
+    }
+
+    function renderDocs() {
+      const docs = getDocs().sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+      $("docTableBody").innerHTML = docs.length ? docs.map(doc => `
+        <tr>
+          <td><strong>${escapeHtml(doc.title)}</strong><div class="muted">${escapeHtml(doc.notes || "")}</div></td>
+          <td>${escapeHtml(doc.type)}</td>
+          <td>${escapeHtml(leadName(doc.leadId))}</td>
+          <td><span class="pill ${doc.status === "Signed" || doc.status === "Paid" || doc.status === "Stored" ? "won" : ""}">${escapeHtml(doc.status)}</span></td>
+          <td>${formatDate(doc.createdAt)}</td>
+          <td>${doc.link ? linkForDoc(doc) : ""}</td>
+          <td><button class="btn small danger" data-action="delete-doc" data-id="${doc.id}">Delete</button></td>
+        </tr>
+      `).join("") : `<tr><td colspan="7"><div class="empty">No documents yet. Add offer PDFs, contracts, invoices, recordings, and trial reports.</div></td></tr>`;
+    }
+    function linkForDoc(doc) {
+      if (doc.link?.startsWith("indexeddb:")) return `<button class="btn small" data-action="download-recording" data-id="${doc.link.replace("indexeddb:", "")}">Download</button>`;
+      const href = doc.link.startsWith("http") || doc.link.startsWith("file:") ? doc.link : doc.link;
+      return `<a class="btn small" href="${escapeHtml(href)}" target="_blank">Open</a>`;
+    }
+    function saveDoc(event) {
+      event.preventDefault();
+      const docs = getDocs();
+      docs.unshift({
+        id: uid(),
+        type: $("docType").value,
+        leadId: $("docLead").value,
+        status: $("docStatus").value,
+        title: $("docTitle").value.trim(),
+        link: $("docLink").value.trim(),
+        notes: $("docNotes").value.trim(),
+        createdAt: new Date().toISOString()
+      });
+      saveDocs(docs);
+      $("docForm").reset();
+      renderAll();
+      toast("Document saved");
+    }
+
+    function renderPayments() {
+      const payments = getPayments().sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+      $("paymentTableBody").innerHTML = payments.length ? payments.map(payment => `
+        <tr>
+          <td>${escapeHtml(leadName(payment.leadId))}<div class="muted">${escapeHtml(payment.notes || "")}</div></td>
+          <td><span class="pill ${payment.status === "Paid" ? "paid" : payment.status === "Overdue" ? "warning" : ""}">${escapeHtml(payment.status)}</span></td>
+          <td class="num">${money(payment.amount)}</td>
+          <td>${escapeHtml(payment.dueDate || "")}</td>
+          <td>${payment.paymentLink ? `<a class="btn small" href="${escapeHtml(payment.paymentLink)}" target="_blank">Pay</a>` : ""}</td>
+          <td>${payment.contractLink ? `<a class="btn small" href="${escapeHtml(payment.contractLink)}" target="_blank">Contract</a>` : ""}</td>
+          <td><button class="btn small danger" data-action="delete-payment" data-id="${payment.id}">Delete</button></td>
+        </tr>
+      `).join("") : `<tr><td colspan="7"><div class="empty">No payment records yet. Add invoices, contracts, and payment links as deals move to close.</div></td></tr>`;
+      renderMoneyMetrics(payments);
+    }
+    function renderMoneyMetrics(payments = getPayments()) {
+      const paid = payments.filter(p => p.status === "Paid").reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+      const sent = payments.filter(p => p.status === "Sent").reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+      const overdue = payments.filter(p => p.status === "Overdue" || (p.status !== "Paid" && p.dueDate && new Date(p.dueDate) < new Date())).reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+      const open = payments.filter(p => !["Paid", "Void"].includes(p.status)).length;
+      const items = [[money(paid), "Cash collected"], [money(sent), "Sent invoices"], [money(overdue), "Overdue risk"], [open, "Open invoices"]];
+      $("moneyMetrics").innerHTML = items.map(([value, label]) => `<div class="metric"><div class="value">${value}</div><div class="label">${label}</div></div>`).join("");
+    }
+    function savePayment(event) {
+      event.preventDefault();
+      const payments = getPayments();
+      payments.unshift({
+        id: uid(),
+        leadId: $("payLead").value,
+        status: $("payStatus").value,
+        amount: Number($("payAmount").value) || 0,
+        dueDate: $("payDue").value,
+        paymentLink: $("payLink").value.trim(),
+        contractLink: $("payContract").value.trim(),
+        notes: $("payNotes").value.trim(),
+        createdAt: new Date().toISOString()
+      });
+      savePayments(payments);
+      $("paymentForm").reset();
+      $("payAmount").value = 300;
+      renderAll();
+      toast("Payment record saved");
+    }
+
+    function exportBackup() {
+      const data = {
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        stores: {
+          [STORE.leads]: getLeads(),
+          [STORE.documents]: getDocs(),
+          [STORE.payments]: getPayments(),
+          [STORE.events]: getEvents(),
+          [STORE.settings]: readStore(STORE.settings, {})
+        },
+        note: "Audio blobs saved in browser IndexedDB are not included. Download recordings separately."
+      };
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      downloadBlob(blob, `crs_backup_${isoDate()}.json`);
+      toast("Backup exported");
+    }
+    function importBackup(file) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const data = JSON.parse(reader.result);
+          if (!data.stores) throw new Error("Missing stores");
+          if (!confirm("Import backup and replace local CRS data?")) return;
+          Object.entries(data.stores).forEach(([key, value]) => localStorage.setItem(key, JSON.stringify(value)));
+          renderAll();
+          toast("Backup imported");
+        } catch (error) {
+          toast("Could not import backup", true);
+        }
+      };
+      reader.readAsText(file);
+    }
+    function getCrsCloudSnapshot() {
+      return {
+        version: 2,
+        app: "System-Based CRS",
+        exportedAt: new Date().toISOString(),
+        stores: {
+          [STORE.leads]: getLeads(),
+          [STORE.documents]: getDocs(),
+          [STORE.payments]: getPayments(),
+          [STORE.events]: getEvents(),
+          [STORE.settings]: readStore(STORE.settings, {})
+        }
+      };
+    }
+
+    function applyCrsCloudSnapshot(data) {
+      if (!data || !data.stores) throw new Error("Cloud data missing stores");
+      Object.entries(data.stores).forEach(([key, value]) => localStorage.setItem(key, JSON.stringify(value)));
+      renderAll();
+    }
+
+    const cloudConfigured = () => SUPABASE_URL && SUPABASE_ANON_KEY && !SUPABASE_URL.includes("PASTE_") && !SUPABASE_ANON_KEY.includes("PASTE_") && window.supabase;
+    const cloudClient = cloudConfigured() ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+    let cloudSaveTimer = null;
+    let cloudUser = null;
+
+    function setCloudState(message, kind = "") {
+      const el = $("syncState");
+      if (!el) return;
+      el.textContent = message;
+      el.classList.remove("ok", "bad");
+      if (kind) el.classList.add(kind);
+    }
+
+    async function refreshCloudUser() {
+      if (!cloudClient) {
+        setCloudState("Add Supabase keys", "bad");
+        return null;
+      }
+      const { data, error } = await cloudClient.auth.getUser();
+      if (error || !data?.user) {
+        cloudUser = null;
+        setCloudState("Not signed in");
+        return null;
+      }
+      cloudUser = data.user;
+      setCloudState("Signed in", "ok");
+      return cloudUser;
+    }
+
+    async function cloudSignUp() {
+      if (!cloudClient) return toast("Paste Supabase URL + anon key first", true);
+      const email = $("syncEmail").value.trim();
+      const password = $("syncPassword").value;
+      if (!email || password.length < 6) return toast("Use email + password with 6+ characters", true);
+      const { error } = await cloudClient.auth.signUp({ email, password });
+      if (error) return toast(error.message, true);
+      await refreshCloudUser();
+      toast("Login created. If Supabase email confirmation is on, confirm your email before signing in.");
+    }
+
+    async function cloudSignIn() {
+      if (!cloudClient) return toast("Paste Supabase URL + anon key first", true);
+      const email = $("syncEmail").value.trim();
+      const password = $("syncPassword").value;
+      if (!email || !password) return toast("Enter email and password", true);
+      const { error } = await cloudClient.auth.signInWithPassword({ email, password });
+      if (error) return toast(error.message, true);
+      await refreshCloudUser();
+      toast("Signed in");
+    }
+
+    async function cloudSignOut() {
+      if (!cloudClient) return;
+      await cloudClient.auth.signOut();
+      cloudUser = null;
+      setCloudState("Signed out");
+      toast("Signed out");
+    }
+
+    async function cloudPush(manual = true) {
+      if (!cloudClient) {
+        if (manual) toast("Supabase is not configured yet", true);
+        return;
+      }
+      const user = cloudUser || await refreshCloudUser();
+      if (!user) {
+        if (manual) toast("Sign in before pushing", true);
+        return;
+      }
+      setCloudState("Pushing…");
+      const payload = getCrsCloudSnapshot();
+      const { error } = await cloudClient
+        .from(CRS_CLOUD_TABLE)
+        .upsert({ user_id: user.id, data: payload, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+      if (error) {
+        setCloudState("Push failed", "bad");
+        if (manual) toast(error.message, true);
+        return;
+      }
+      setCloudState("Cloud saved", "ok");
+      if (manual) toast("Cloud saved");
+    }
+
+    async function cloudPull() {
+      if (!cloudClient) return toast("Supabase is not configured yet", true);
+      const user = cloudUser || await refreshCloudUser();
+      if (!user) return toast("Sign in before pulling", true);
+      if (!confirm("Pull cloud data and replace this browser's local CRS data?")) return;
+      setCloudState("Pulling…");
+      const { data, error } = await cloudClient
+        .from(CRS_CLOUD_TABLE)
+        .select("data, updated_at")
+        .eq("user_id", user.id)
+        .maybeSingle();
+      if (error) {
+        setCloudState("Pull failed", "bad");
+        toast(error.message, true);
+        return;
+      }
+      if (!data?.data) {
+        setCloudState("No cloud data yet", "bad");
+        toast("No cloud data yet. Add a lead, then Push cloud.", true);
+        return;
+      }
+      try {
+        applyCrsCloudSnapshot(data.data);
+        setCloudState("Cloud pulled", "ok");
+        toast("Cloud pulled");
+      } catch (err) {
+        setCloudState("Pull error", "bad");
+        toast(err.message || "Could not apply cloud data", true);
+      }
+    }
+
+    window.crsScheduleCloudSave = function() {
+      if (!cloudClient || !cloudUser) return;
+      clearTimeout(cloudSaveTimer);
+      cloudSaveTimer = setTimeout(() => cloudPush(false), 1200);
+    };
+
+    function exportCsv() {
+      const headers = ["Date Found", "Business Name", "Owner/Contact", "Phone", "Email", "Website", "Google Profile", "City", "Niche", "Lead Source", "Reviews #", "Rating", "Website Status", "Booking Link?", "FIT SCORE", "PRIORITY", "Stage", "Deal Value", "Pain Angle", "Next Step", "Notes"];
+      const rows = getLeads().map(l => [l.dateFound, l.businessName, l.ownerContact, l.phone, l.email, l.website, l.googleProfile, l.city, l.niche, l.leadSource, l.reviewsCount, l.rating, l.websiteStatus, l.bookingLink ? "Y" : "N", l.fitScore, l.priority, l.stage, l.dealValue, l.painAngle, l.nextStep, l.notes]);
+      const csv = [headers, ...rows].map(row => row.map(cell => `"${String(cell ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
+      downloadBlob(new Blob([csv], { type: "text/csv" }), `crs_leads_${isoDate()}.csv`);
+    }
+    function downloadBlob(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function openRecordDb() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open("crs_command_center", 1);
+        req.onupgradeneeded = () => req.result.createObjectStore("recordings");
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+    async function putRecording(id, blob) {
+      const db = await openRecordDb();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction("recordings", "readwrite");
+        tx.objectStore("recordings").put(blob, id);
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+    async function getRecording(id) {
+      const db = await openRecordDb();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction("recordings", "readonly");
+        const req = tx.objectStore("recordings").get(id);
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+    async function startRecording() {
+      if (!$("recordConsent").checked) {
+        toast("Get recording consent first", true);
+        return;
+      }
+      try {
+        recordStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        recorder = new MediaRecorder(recordStream);
+        recordChunks = [];
+        recorder.ondataavailable = event => { if (event.data.size) recordChunks.push(event.data); };
+        recorder.onstop = saveRecordingBlob;
+        recorder.start();
+        $("startRecordBtn").disabled = true;
+        $("stopRecordBtn").disabled = false;
+        $("recordStatus").textContent = "Recording. Capture consent at the beginning.";
+      } catch (error) {
+        toast("Microphone recording blocked", true);
+        $("recordStatus").textContent = "Microphone access failed. Use localhost, HTTPS, or your phone/GHL recorder.";
+      }
+    }
+    async function saveRecordingBlob() {
+      const blob = new Blob(recordChunks, { type: "audio/webm" });
+      const id = uid();
+      await putRecording(id, blob);
+      const leadId = $("recordLead").value;
+      const title = $("recordTitle").value.trim() || `Call recording ${formatDateTime(new Date().toISOString())}`;
+      const docs = getDocs();
+      docs.unshift({
+        id: uid(),
+        type: "Call Recording",
+        leadId,
+        status: "Stored",
+        title,
+        link: `indexeddb:${id}`,
+        notes: "Saved locally in this browser. Export/download separately for cloud storage.",
+        createdAt: new Date().toISOString()
+      });
+      saveDocs(docs);
+      recordStream?.getTracks().forEach(track => track.stop());
+      recordStream = null;
+      recorder = null;
+      $("startRecordBtn").disabled = false;
+      $("stopRecordBtn").disabled = true;
+      $("recordStatus").textContent = "Recording saved locally. Download it from the document vault.";
+      $("recordTitle").value = "";
+      renderAll();
+      toast("Recording saved");
+    }
+    async function downloadRecording(id) {
+      const blob = await getRecording(id);
+      if (!blob) {
+        toast("Recording not found on this device", true);
+        return;
+      }
+      downloadBlob(blob, `crs_recording_${id}.webm`);
+    }
+
+    function formatDate(value) {
+      if (!value) return "";
+      return new Date(value).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+    }
+    function formatDateTime(value) {
+      if (!value) return "";
+      return new Date(value).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+    }
+    function deleteByStore(storeName, id) {
+      const key = STORE[storeName];
+      const next = readStore(key, []).filter(item => item.id !== id);
+      writeStore(key, next);
+      renderAll();
+      toast("Deleted");
+    }
+
+    function renderNav(stats) {
+      $("navLeads").textContent = stats.leads.length;
+      $("navDue").textContent = stats.due.length;
+      $("navPipe").textContent = stats.leads.filter(l => !["Won", "Lost"].includes(l.stage)).length;
+      $("navRates").textContent = pct(stats.demos, stats.called);
+      $("navEvents").textContent = getEvents().length;
+      $("navDocs").textContent = getDocs().length;
+      $("navMoney").textContent = money(getPayments().filter(p => p.status === "Paid").reduce((s, p) => s + (Number(p.amount) || 0), 0));
+    }
+    function renderAll() {
+      const leads = getLeads();
+      saveLeads(leads);
+      const stats = getStats();
+      renderMetrics(stats);
+      renderStageBoard("stageBoard", stats.leads);
+      renderStageBoard("pipelineBoard", stats.leads);
+      renderNextLead(stats);
+      renderActions(stats);
+      renderFunnel(stats);
+      renderLeadTable();
+      renderForecast();
+      renderReports(stats);
+      renderLeadLinkedSelects();
+      renderEvents();
+      renderDocs();
+      renderPayments();
+      renderNav(stats);
+    }
+    function showTab(tab) {
+      document.querySelectorAll(".nav-button").forEach(btn => btn.classList.toggle("active", btn.dataset.tab === tab));
+      document.querySelectorAll(".tab-view").forEach(view => view.classList.toggle("active", view.id === `tab-${tab}`));
+    }
+
+    document.addEventListener("click", event => {
+      const fit = event.target.closest("[data-fit]");
+      if (fit) {
+        fit.classList.toggle("on");
+        updateFitScoreLabel();
+        return;
+      }
+      const btn = event.target.closest("[data-action]");
+      if (!btn) return;
+      const action = btn.dataset.action;
+      if (action === "tab") showTab(btn.dataset.target);
+      if (action === "edit-lead") editLead(btn.dataset.id);
+      if (action === "stage-forward") advanceStage(btn.dataset.id);
+      if (action === "copy-phone") navigator.clipboard?.writeText(btn.dataset.phone || "");
+      if (action === "quick-outcome") quickOutcome(activeNextLeadId, btn.dataset.outcome);
+      if (action === "mark-followup") markFollowup(btn.dataset.id, Number(btn.dataset.index));
+      if (action === "delete-event") deleteByStore("events", btn.dataset.id);
+      if (action === "delete-doc") deleteByStore("documents", btn.dataset.id);
+      if (action === "delete-payment") deleteByStore("payments", btn.dataset.id);
+      if (action === "download-recording") downloadRecording(btn.dataset.id);
+    });
+    document.querySelectorAll(".nav-button").forEach(btn => btn.addEventListener("click", () => showTab(btn.dataset.tab)));
+    $("leadForm").addEventListener("submit", saveLeadForm);
+    $("resetLeadFormBtn").addEventListener("click", resetLeadForm);
+    $("deleteLeadBtn").addEventListener("click", deleteCurrentLead);
+    $("newLeadBtn").addEventListener("click", () => { showTab("leads"); resetLeadForm(); $("leadName").focus(); });
+    ["leadSearch", "leadPriorityFilter", "leadStageFilter"].forEach(id => $(id).addEventListener("input", renderLeadTable));
+    $("eventForm").addEventListener("submit", saveEvent);
+    $("docForm").addEventListener("submit", saveDoc);
+    $("paymentForm").addEventListener("submit", savePayment);
+    $("backupBtn").addEventListener("click", exportBackup);
+    $("backupBtn2").addEventListener("click", exportBackup);
+    $("exportCsvBtn").addEventListener("click", exportCsv);
+    $("importFile").addEventListener("change", e => e.target.files[0] && importBackup(e.target.files[0]));
+    $("importFile2").addEventListener("change", e => e.target.files[0] && importBackup(e.target.files[0]));
+    $("startRecordBtn").addEventListener("click", startRecording);
+    $("stopRecordBtn").addEventListener("click", () => recorder?.stop());
+
+    buildSelectOptions();
+    renderFitGrid({});
+    $("todayLine").textContent = new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }) + " / local-first dashboard";
+
+    $("syncSignUpBtn")?.addEventListener("click", cloudSignUp);
+    $("syncSignInBtn")?.addEventListener("click", cloudSignIn);
+    $("syncSignOutBtn")?.addEventListener("click", cloudSignOut);
+    $("syncPushBtn")?.addEventListener("click", () => cloudPush(true));
+    $("syncPullBtn")?.addEventListener("click", cloudPull);
+    if (cloudClient) {
+      cloudClient.auth.onAuthStateChange((_event, session) => {
+        cloudUser = session?.user || null;
+        if (cloudUser) setCloudState("Signed in", "ok");
+        else setCloudState("Not signed in");
+      });
+      refreshCloudUser();
+    } else {
+      setCloudState("Add Supabase keys", "bad");
+    }
+
+    renderAll();
+  </script>
+</body>
+</html>

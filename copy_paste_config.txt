@@ -1,0 +1,6 @@
+// Supabase config already inserted into index.html
+// Project URL:
+const SUPABASE_URL = "https://qdqfvrfimtlbyeaorlco.supabase.co";
+
+// Publishable/anon key:
+const SUPABASE_ANON_KEY = "sb_publishable_EdJg-Wg4AYV7gXjF9OnesA_0ZiyGBiG";

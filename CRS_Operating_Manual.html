@@ -1,0 +1,379 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CRS Operating Manual</title>
+<style>body{font-family:Arial,system-ui,sans-serif;background:#0c0e11;color:#eef1f4;line-height:1.55;max-width:920px;margin:0 auto;padding:32px}a{color:#e8b73a}code{background:#181c22;border:1px solid #252b33;padding:2px 5px;border-radius:4px}h1,h2,h3{color:#fff}h1{border-bottom:1px solid #252b33;padding-bottom:12px}li{margin:6px 0}.back{display:inline-block;margin-bottom:18px;color:#e8b73a;text-decoration:none}</style></head><body><a class="back" href="../START_HERE.html">← Back to launcher</a><h1>CRS Operating Manual</h1>
+<p>This is the working blueprint for Luke&#x27;s ServiceFlow Customer Response System. It explains how the daily sales system should work now, how the pieces connect, and what should move to Google, GoHighLevel, Stripe, or a real backend later.</p>
+<h2>What The System Is</h2>
+<p>CRS is the internal operating system for selling the external Customer Response System offer.</p>
+<p>Internally, it tracks:</p>
+<ul>
+<li>Leads and accounts</li>
+<li>Fit score and priority</li>
+<li>Dial queue</li>
+<li>Call logs and recordings</li>
+<li>Follow-ups</li>
+<li>Demo bookings</li>
+<li>Trial pipeline</li>
+<li>Contracts, invoices, payments, and document links</li>
+<li>Daily and weekly reporting</li>
+</ul>
+<p>Externally, it supports the offer:</p>
+<ul>
+<li>&quot;Straightline gets you found. CRS makes sure you do not miss the customer.&quot;</li>
+<li>14-day Response Audit + Recovery Trial</li>
+<li>CRS Core at $300/month after the trial</li>
+<li>Expansion into website, CRM, reviews, ads, and full growth systems</li>
+</ul>
+<h2>Current Source Of Truth</h2>
+<p>The existing HTML tools already use the same browser storage key, <code>crs_leads</code>.</p>
+<ul>
+<li>`CRS_Sourcing.html` creates leads.</li>
+<li>`CRS_Dial_Queue.html` prioritizes leads and quick-marks outcomes.</li>
+<li>`CRS_Call_Console.html` runs the call script and logs outcomes.</li>
+<li>`CRS_Followup_Radar.html` finds due follow-ups and gives text templates.</li>
+<li>`Main CRS_Master_Lead_Database.xlsx` is the spreadsheet version of the sourcing database.</li>
+</ul>
+<p>The new command center keeps that same idea, but adds reporting, pipeline value, documents, payments, calendar tasks, backup/import, and call recording support.</p>
+<h2>Daily Workflow</h2>
+<h3>1. Night Sourcing</h3>
+<p>Goal: 20-30 new leads in one niche and one area.</p>
+<p>Use one focused category at a time:</p>
+<ul>
+<li>Auto/detailing</li>
+<li>Home services</li>
+<li>Beauty/wellness</li>
+<li>Restaurants/catering</li>
+<li>Professional services</li>
+</ul>
+<p>For each business, capture:</p>
+<ul>
+<li>Business name</li>
+<li>Phone</li>
+<li>Owner/contact</li>
+<li>Email</li>
+<li>Website</li>
+<li>Google profile</li>
+<li>City</li>
+<li>Niche</li>
+<li>Lead source</li>
+<li>Reviews and rating</li>
+<li>Website status</li>
+<li>Booking link status</li>
+<li>Pain angle</li>
+</ul>
+<p>Then score the 10 fit signals:</p>
+<ul>
+<li>Phone-heavy</li>
+<li>Owner-operated</li>
+<li>$100+ job</li>
+<li>Weak or no website</li>
+<li>No booking link</li>
+<li>Has reviews</li>
+<li>Active social</li>
+<li>New or opening</li>
+<li>Service-area business</li>
+<li>Misses calls</li>
+</ul>
+<p>Priority rules:</p>
+<ul>
+<li>8-10: A, call first</li>
+<li>6-7: B, good lead</li>
+<li>4-5: C, nurture</li>
+<li>0-3: Skip</li>
+</ul>
+<h3>2. Morning Dial Window</h3>
+<p>Goal: call A and B leads first.</p>
+<p>Start with the highest score, then the highest likelihood of pain:</p>
+<ul>
+<li>No booking link</li>
+<li>Weak/no site</li>
+<li>Phone-heavy service</li>
+<li>Active reviews</li>
+<li>Newly opened or newly visible</li>
+</ul>
+<p>Every call gets logged. No exceptions.</p>
+<p>Standard outcomes:</p>
+<ul>
+<li>Booked demo</li>
+<li>Sent info</li>
+<li>No answer</li>
+<li>Maybe / busy</li>
+<li>Not interested</li>
+<li>Bad fit</li>
+</ul>
+<h3>3. Follow-up Radar</h3>
+<p>No-answer, maybe, and send-info outcomes should automatically create follow-ups.</p>
+<p>Default timing:</p>
+<ul>
+<li>No answer: 2 days later</li>
+<li>Sent info: 3 days later</li>
+<li>Maybe / busy: 4 days later</li>
+<li>Demo booked: reminder before meeting</li>
+<li>Trial active: day 3, day 7, day 12 proof checks</li>
+</ul>
+<p>Follow-up text should be short and tied to the business pain. The goal is not to write perfect messages. The goal is to make sure no real opportunity gets forgotten.</p>
+<h3>4. Demo Booking</h3>
+<p>When a lead books a demo:</p>
+<ul>
+<li>Move stage to `Demo Booked`.</li>
+<li>Add a calendar event.</li>
+<li>Store the booking link or event link.</li>
+<li>Send confirmation.</li>
+<li>Add pre-demo notes: niche, pain, offer angle, likely objection.</li>
+</ul>
+<p>Simple confirmation copy:</p>
+<p>&gt; Confirmed for [date/time]. I will walk you through how CRS catches missed calls, logs the lead, alerts you, and follows up so opportunities do not slip. If you want me to look at a specific call or follow-up problem, send it before the demo.</p>
+<h3>5. Trial Start</h3>
+<p>When a prospect starts the 14-day trial:</p>
+<ul>
+<li>Move stage to `Trial Active`.</li>
+<li>Set trial start and trial end dates.</li>
+<li>Store any setup checklist.</li>
+<li>Track proof metrics from day one.</li>
+</ul>
+<p>Trial proof metrics:</p>
+<ul>
+<li>Calls answered or captured</li>
+<li>Missed calls recovered</li>
+<li>Leads added</li>
+<li>Appointments booked</li>
+<li>Follow-ups sent</li>
+<li>Estimated revenue protected</li>
+<li>Owner time saved</li>
+<li>Response speed improvement</li>
+</ul>
+<h3>6. Close</h3>
+<p>The close should not depend only on a verbal agreement.</p>
+<p>Best practice:</p>
+<p>1. Record the call only after consent.</p>
+<p>2. Confirm offer, price, and start date verbally.</p>
+<p>3. Send written contract or agreement.</p>
+<p>4. Send invoice or payment link.</p>
+<p>5. Mark <code>Won</code> only after signed agreement or paid invoice.</p>
+<p>Recordings are supporting evidence and sales context. The signed agreement or paid invoice is the clean source of truth.</p>
+<h2>Saving And Sync</h2>
+<h3>What Works Now</h3>
+<p>The local app saves in browser storage. That means it persists after closing and reopening the same browser on the same device.</p>
+<p>It does not automatically sync to Mac, phone, and another computer yet.</p>
+<p>Use JSON export daily until cloud sync is added:</p>
+<ul>
+<li>Export backup at end of each work session.</li>
+<li>Store the backup in iCloud Drive, Google Drive, or Dropbox.</li>
+<li>Import the newest backup when switching devices.</li>
+</ul>
+<h3>Best Simple Cloud Upgrade</h3>
+<p>Use Google Sheets as the first cloud database.</p>
+<p>Why:</p>
+<ul>
+<li>Easy to inspect and edit from phone or Mac.</li>
+<li>Good enough for early sales volume.</li>
+<li>Can receive form/API updates later.</li>
+<li>Can feed dashboards and reports.</li>
+</ul>
+<p>Recommended sheets:</p>
+<ul>
+<li>`Leads`</li>
+<li>`Accounts`</li>
+<li>`Activities`</li>
+<li>`Followups`</li>
+<li>`Deals`</li>
+<li>`Calendar`</li>
+<li>`Documents`</li>
+<li>`Invoices`</li>
+<li>`Recordings`</li>
+<li>`Settings`</li>
+</ul>
+<h3>Best CRM Upgrade</h3>
+<p>Use GoHighLevel as the customer-facing CRM once you are actively onboarding clients.</p>
+<p>Recommended split:</p>
+<ul>
+<li>CRS app: your internal sales command center.</li>
+<li>GoHighLevel: client CRM, calendars, SMS/email automation, invoices, and client pipeline.</li>
+<li>Google Drive: contract PDFs, offer PDFs, call recordings, evidence, and exports.</li>
+</ul>
+<h3>Best Scalable Backend</h3>
+<p>Use Supabase or Firebase when you need true multi-device sync, login, file storage, and reliable real-time updates.</p>
+<p>Recommended tables:</p>
+<ul>
+<li>`leads`</li>
+<li>`accounts`</li>
+<li>`activities`</li>
+<li>`followups`</li>
+<li>`deals`</li>
+<li>`documents`</li>
+<li>`payments`</li>
+<li>`recordings`</li>
+<li>`calendar_events`</li>
+<li>`users`</li>
+</ul>
+<h2>Calendar</h2>
+<p>MVP:</p>
+<ul>
+<li>Store demo/trial/follow-up dates in the app.</li>
+<li>Use &quot;Add to Google Calendar&quot; links.</li>
+<li>Keep the actual meeting on Google Calendar.</li>
+</ul>
+<p>Next:</p>
+<ul>
+<li>Connect Google Calendar OAuth.</li>
+<li>On demo booked, create event automatically.</li>
+<li>On trial start, create day 3, day 7, and day 12 check-ins.</li>
+<li>On no-show, create a reschedule task.</li>
+</ul>
+<h2>Payments</h2>
+<p>MVP:</p>
+<ul>
+<li>Store invoice amount, status, due date, payment link, and contract link.</li>
+<li>Use Stripe, GoHighLevel invoices, or Square externally.</li>
+</ul>
+<p>Recommended statuses:</p>
+<ul>
+<li>Draft</li>
+<li>Sent</li>
+<li>Paid</li>
+<li>Overdue</li>
+<li>Void</li>
+</ul>
+<p>Dashboard metrics:</p>
+<ul>
+<li>MRR won</li>
+<li>Cash collected</li>
+<li>Open invoices</li>
+<li>Overdue invoices</li>
+<li>Weighted pipeline</li>
+</ul>
+<h2>Documents</h2>
+<p>Do not store large PDFs directly in browser storage long-term.</p>
+<p>MVP:</p>
+<ul>
+<li>Store document metadata and links.</li>
+<li>Put actual PDFs in Google Drive, iCloud Drive, Dropbox, or GoHighLevel.</li>
+</ul>
+<p>Document types:</p>
+<ul>
+<li>Offer PDF</li>
+<li>Proposal</li>
+<li>Contract</li>
+<li>Invoice</li>
+<li>Trial report</li>
+<li>Call recording</li>
+<li>Client onboarding notes</li>
+</ul>
+<h2>Call Recording</h2>
+<p>Recording can be useful for verbal confirmation, call review, objection review, and onboarding context. It must be handled carefully.</p>
+<p>Recommended rule:</p>
+<p>Do not record unless the prospect has clearly agreed on the recording.</p>
+<p>Suggested consent language:</p>
+<p>&gt; Before we continue, is it okay if I record this call so I can keep the setup details and agreement accurate?</p>
+<p>If they agree, record the consent at the beginning of the recording.</p>
+<p>Important limits:</p>
+<ul>
+<li>Some states require all-party consent.</li>
+<li>Cross-state calls can trigger stricter rules.</li>
+<li>Store opt-out and do-not-record notes.</li>
+<li>Do not rely on a call recording alone as the contract.</li>
+<li>For sensitive industries, get legal review before using recorded calls as proof.</li>
+</ul>
+<p>The local command center can record microphone audio through the browser. For true phone call recording, use GoHighLevel, Twilio, Aircall, OpenPhone, or another phone provider that supports consent notices and recording storage.</p>
+<h2>Email And SMS Confirmation</h2>
+<p>MVP:</p>
+<ul>
+<li>Use templates.</li>
+<li>Copy text or open a `mailto:` confirmation.</li>
+<li>Store sent status manually.</li>
+</ul>
+<p>Next:</p>
+<ul>
+<li>Use GoHighLevel workflows for SMS/email confirmation.</li>
+<li>Trigger confirmations when a stage changes to `Demo Booked`, `Trial Active`, or `Won`.</li>
+<li>Keep unsubscribes and opt-outs synced.</li>
+</ul>
+<p>Do not automate cold SMS unless consent and compliance are handled.</p>
+<h2>Reporting</h2>
+<p>Daily dashboard should answer:</p>
+<ul>
+<li>How many leads did I source today?</li>
+<li>How many A/B leads are ready to call?</li>
+<li>How many calls did I make?</li>
+<li>How many demos did I book?</li>
+<li>How many follow-ups are due?</li>
+<li>How many trials are active?</li>
+<li>How much MRR is in the pipeline?</li>
+<li>What is the next best action?</li>
+</ul>
+<p>Weekly report should answer:</p>
+<ul>
+<li>Sourced to called %</li>
+<li>Called to demo %</li>
+<li>Demo to trial %</li>
+<li>Trial to paid %</li>
+<li>Won MRR</li>
+<li>Lost reasons</li>
+<li>Best niche</li>
+<li>Best source</li>
+<li>Follow-up completion rate</li>
+</ul>
+<p>Investor/operator metrics from the CRS source PDFs:</p>
+<ul>
+<li>Qualified lead to demo</li>
+<li>Demo to trial</li>
+<li>Trial to paid</li>
+<li>Gross retention</li>
+<li>Time to launch</li>
+<li>Support tickets per account</li>
+<li>Expansion revenue</li>
+</ul>
+<h2>Reminders To Add</h2>
+<ul>
+<li>End-of-day backup reminder</li>
+<li>Follow-ups due today</li>
+<li>Trials ending in the next 3 days</li>
+<li>Demo in next 24 hours</li>
+<li>Invoice overdue</li>
+<li>Lead stuck in same stage for 7+ days</li>
+<li>A/B lead not called yet</li>
+<li>Contract sent but unsigned</li>
+<li>Payment link sent but unpaid</li>
+</ul>
+<h2>Reassurance Points</h2>
+<ul>
+<li>The system starts local so you can sell now.</li>
+<li>It keeps the existing lead data shape, so the old tools are not wasted.</li>
+<li>It has backup/import so the first version is not trapped on one computer.</li>
+<li>It separates &quot;what should happen today&quot; from &quot;what might happen someday.&quot;</li>
+<li>It gives clear upgrade paths: Google Sheets first, GoHighLevel second, Supabase/Firebase when needed.</li>
+<li>It treats compliance and consent as part of the workflow, not an afterthought.</li>
+</ul>
+<h2>First 30-Day Operating Plan</h2>
+<p>Week 1:</p>
+<ul>
+<li>Use the command center daily.</li>
+<li>Source 20-30 leads per night.</li>
+<li>Call A/B leads the next morning.</li>
+<li>Export a backup every night.</li>
+<li>Book first demos.</li>
+</ul>
+<p>Week 2:</p>
+<ul>
+<li>Run demos.</li>
+<li>Start 3-5 trials.</li>
+<li>Track trial proof.</li>
+<li>Tighten scripts and objections.</li>
+</ul>
+<p>Week 3:</p>
+<ul>
+<li>Close trials into $300/month CRS Core.</li>
+<li>Start storing contracts, invoices, and offer PDFs.</li>
+<li>Add Google Calendar and GHL handoff links.</li>
+</ul>
+<p>Week 4:</p>
+<ul>
+<li>Review conversion metrics.</li>
+<li>Double down on best niche/source.</li>
+<li>Decide whether Google Sheets or GHL should become the first cloud source of truth.</li>
+</ul>
+<h2>Compliance Sources Checked</h2>
+<p>This is not legal advice. Use these as operating guardrails and get legal review before scaling recorded calls, SMS automation, or outbound automation.</p>
+<ul>
+<li>FTC Telemarketing Sales Rule guide: https://www.ftc.gov/business-guidance/resources/complying-telemarketing-sales-rule</li>
+<li>FCC TCPA Small Entity Compliance Guide, DA-24-910A1: https://docs.fcc.gov/public/attachments/DA-24-910A1.pdf</li>
+<li>Justia 50-state recording survey: https://www.justia.com/50-state-surveys/recording-phone-calls-and-conversations/</li>
+</ul></body></html>
